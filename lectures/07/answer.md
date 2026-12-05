@@ -4,23 +4,71 @@
 
 <!-- アカウント ID・メールアドレス・トークン・パスワード・画面の URL は書かないでください。`aws sts get-caller-identity` の `Arn` にはメールアドレスが含まれるので貼りません。plan は、problem.md の STEP 3 の手順 5 のコマンド（`terraform show -no-color day7.tfplan | sed ...`）の結果から貼ります。終わらなかった STEP は、空欄のままでかまいません。 -->
 
-- STEP 3 の plan の最後の行：
+- STEP 3 の plan の最後の行：`Plan: 36 to add, 0 to change, 0 to destroy.`
 - STEP 3 の plan のうち、`aws_lambda_function.chat` のブロック（`# aws_lambda_function.chat will be created` の行から、対応する `}` まで）：
 
 ```text
+  # aws_lambda_function.chat will be created
+  + resource "aws_lambda_function" "chat" {
+      + architectures                  = (known after apply)
+      + arn                            = (known after apply)
+      + code_sha256                    = (known after apply)
+      + filename                       = "./.build/chat_lambda.zip"
+      + function_name                  = "simplechat-chat"
+      + handler                        = "index.lambda_handler"
+      + id                             = (known after apply)
+      + invoke_arn                     = (known after apply)
+      + last_modified                  = (known after apply)
+      + memory_size                    = 128
+      + package_type                   = "Zip"
+      + publish                        = false
+      + qualified_arn                  = (known after apply)
+      + qualified_invoke_arn           = (known after apply)
+      + region                         = "us-east-1"
+      + reserved_concurrent_executions = -1
+      + response_streaming_invoke_arn  = (known after apply)
+      + role                           = (known after apply)
+      + runtime                        = "python3.14"
+      + signing_job_arn                = (known after apply)
+      + signing_profile_version_arn    = (known after apply)
+      + skip_destroy                   = false
+      + source_code_hash               = "Tf6GROGmQBBqqxUwDNYKYvaOQ3gnNySAVtzR1s0yOrA="
+      + source_code_size               = (known after apply)
+      + tags_all                       = {
+          + "Environment" = "Dev"
+          + "ManagedBy"   = "Terraform"
+          + "Project"     = "simplechat"
+        }
+      + timeout                        = 30
+      + version                        = (known after apply)
 
+      + environment {
+          + variables = {
+              + "MODEL_ID"                = "us.amazon.nova-lite-v1:0"
+              + "SHARED_BEDROCK_ROLE_ARN" = "arn:aws:iam::<ACCOUNT_ID>:role/simplechat-shared-bedrock"
+            }
+        }
+
+      + ephemeral_storage (known after apply)
+
+      + logging_config (known after apply)
+
+      + tracing_config (known after apply)
+    }
 ```
 
-- STEP 4 の apply の最後の行：
-- STEP 4 の `cloudfront_distribution_id`：
-- STEP 5 のログイン前の API の結果（`curl` の 1 行目）：
+- STEP 4 の apply の最後の行：`Apply complete! Resources: 36 added, 0 changed, 0 destroyed.`
+- STEP 4 の `cloudfront_distribution_id`：`E21I1EXP0VQ08V`
+- STEP 5 のログイン前の API の結果（`curl` の 1 行目）：`HTTP/2 401`（本文は `{"message":"Unauthorized"}`）
 - STEP 5 の Lambda のログ（STEP 5 の手順 7 のコマンドで表示された行）：
 
 ```text
-
+2026-12-05T10:45:13.562000+00:00 2026/12/05/[$LATEST]52a7441a1b844dafa3b638db48b31013 Using model: us.amazon.nova-lite-v1:0
+2026-12-05T10:45:14.568000+00:00 2026/12/05/[$LATEST]52a7441a1b844dafa3b638db48b31013 Bedrock response: {"output": {"message": {"content": [{"text": "クラウドとは、インターネットを通じてリモートでデータやサービスを提供する技術やサービスの総称です。これにより、ユーザーは物理的なハードウェアやソフトウェアを設置する必要なく、オンデマンドで必要なリソースを利用できます。"}], "role": "assistant"}}, "stopReason": "end_turn", "usage": {"inputTokens": 14, "outputTokens": 57, "totalTokens": 71, "cacheReadInputTokenCount": 0, "cacheWriteInputTokenCount": 0}}
+2026-12-05T10:45:14.583000+00:00 2026/12/05/[$LATEST]52a7441a1b844dafa3b638db48b31013 REPORT RequestId: 5706d31c-9e31-418e-be53-93b66d8dddc1	Duration: 2733.61 ms	Billed Duration: 3131 ms	Memory Size: 128 MB	Max Memory Used: 90 MB	Init Duration: 397.08 ms
 ```
 
-- 気づき・疑問：
+- 気づき・疑問：plan で「36 to add, 0 to destroy」を先に見てから apply したので，何が作られるか分かった状態で進められた．ログインせずに API を叩くと 401 で止まり，Lambda まで届かないことも確認できた．1回の質問は約2.7秒，トークンは入力14・出力57で，費用はほぼゼロだった．Bedrock の権限が `Resource = "*"` で全モデルを呼べるのは広すぎないか気になった．
 
 ## 宿題
 
