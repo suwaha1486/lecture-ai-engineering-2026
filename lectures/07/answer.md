@@ -74,11 +74,32 @@
 
 <!-- 基礎・実装・発展1・発展2の順に進め、できたところまで書いて提出します。 -->
 
-- どこまで進んだか：基礎 / 実装 / 発展1 / 発展2
-- やったこと：
+- どこまで進んだか：基礎
+- やったこと：演習の STEP 5 までを終え，ログ・`terraform state list`・料金を確かめて，動作・公開範囲・構成・月額試算をまとめた．作業は Codespaces ではなく，手元の Docker のコンテナ（Terraform 1.17.2・AWS CLI v2・Node LTS）で行った．
 - 基礎の記録（動作・公開範囲・構成・月額試算。実装・発展1・発展2 は下の欄に書きます）：
-- AI ツールを使った箇所と、自分で確かめた範囲：
-- 気づき・疑問：
+  - 動作：2026-12-05 10:45（UTC）に1回質問．モデルは `us.amazon.nova-lite-v1:0`（自分のアカウントの Bedrock．共有の Bedrock への切り替えはなし）．トークンは入力14・出力57，`stopReason` は `end_turn`．Lambda の実行時間は約2.7秒（課金3.1秒），メモリ 90/128 MB，初回なので `Init Duration` が約0.4秒あった．
+  - 公開範囲：
+    - 画面の URL は誰でも開ける（HTTP 200）．ただし S3 は直接公開しておらず，CloudFront 経由でしか読めない．
+    - API はログインしていないと 401 で止まる．API Gateway が Cognito のトークンを確かめるので，Lambda まで届かない．
+    - サインアップはできない．ログインできるのは `allowed_emails` に書いた自分のアドレス1つだけ．
+    - ログインしないと，質問（API の呼び出し）ができない．
+  - 構成（`terraform state list` より）：
+    | 役割 | リソース |
+    |---|---|
+    | 画面の配信（CDN） | `aws_cloudfront_distribution.website`，`aws_cloudfront_origin_access_control.website` |
+    | 画面ファイルの保存 | `aws_s3_bucket.website`，`aws_s3_object`（`index_html`・`config_js`・`frontend` の2ファイル），`aws_s3_bucket_policy`・`aws_s3_bucket_public_access_block` |
+    | 利用者の認証 | `aws_cognito_user_pool.chatbot`，`aws_cognito_user_pool_client.chatbot`，`aws_cognito_user.allowed[0]` |
+    | API の入口 | `aws_api_gateway_rest_api.chatbot`，`aws_api_gateway_authorizer.cognito`，`aws_api_gateway_method.chat_post`，`aws_api_gateway_integration.chat_post`，`aws_api_gateway_stage.prod` ほか |
+    | アプリの処理 | `aws_lambda_function.chat`，`aws_iam_role.chat_lambda`，`aws_lambda_permission.api_gateway` |
+    | 回答の生成 | `aws_iam_role_policy.chat_lambda_bedrock`（Bedrock 自体は作らず，呼ぶ権限だけ） |
+    | ログ | `aws_cloudwatch_log_group.chat_lambda`（保持7日） |
+  - 月額試算：
+    - 前提：100人 × 1日10回 × 20日 = 20,000回／月．単価は AWS の価格 API（Price List）で確認した us-east-1 の Nova Lite（Standard）で，入力 $0.06・出力 $0.24（100万トークンあたり）．
+    - 実測（1回 入力14・出力57）のまま：20,000 ×（14 × 0.06 + 57 × 0.24）÷ 100万 ≒ **$0.29／月**
+    - 会話を続けて履歴が入力に乗る場合（1回 入力2,000・出力500 と仮定）：40M × 0.06 + 10M × 0.24 = **$4.80／月**
+    - 参考（無料利用枠を引く前）：Lambda は 20,000 × 3.1秒 × 0.125GB ≒ 7,830 GB秒 × $0.0000166667 ＋ リクエスト $0.20/100万 ≒ $0.13，API Gateway（REST）は $3.50/100万 × 0.02M ≒ $0.07．CloudFront・S3・CloudWatch Logs は今回の量ならごくわずか．
+- AI ツールを使った箇所と、自分で確かめた範囲：Claude Code に，コンテナの準備・コマンドの実行・plan の要約・料金の確認・answer.md の下書きをしてもらった．AWS のログイン（デバイスコードの承認），plan の件数と権限を見て apply を判断したこと，画面でのログインと質問，招待メールの確認は自分で行った．
+- 気づき・疑問：入力トークンは会話を続けるほど増えるので，月額は「質問数」より「会話の長さ」で大きく変わると思った．費用の大半は LLM で，Lambda や API Gateway は数十セント程度だった．料金ページは表が動的に出るので，価格 API で確かめるほうが確実だった．
 
 ### 実装 の記録
 
